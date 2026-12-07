@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Хэл яриа — тоглоом</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark;--bg:#f4f5fb;--card:#fff;--ink:#1c2033;--mute:#6b7089;--tile:#2b3a8c;--tileink:#ffd54a;--ok:#1e8e4e;--bad:#c93c3c;--acc:#e8a800}
+@media (prefers-color-scheme:dark){:root{--bg:#12142a;--card:#1d2040;--ink:#eef0ff;--mute:#9aa0c4}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:12px}
+h1{font-size:18px;margin:0 0 8px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+.board{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.cat{font-size:10px;font-weight:700;text-align:center;padding:6px 2px;background:var(--tile);color:#fff;border-radius:8px;min-height:52px;display:flex;align-items:center;justify-content:center}
+.tile{border:0;border-radius:8px;background:var(--tile);color:var(--tileink);font-size:18px;font-weight:800;padding:14px 0}
+.tile:disabled{opacity:.15}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:700;background:var(--tile);color:#fff;margin:3px}
+.btn.ok{background:var(--ok)}.btn.bad{background:var(--bad)}.btn.gray{background:var(--mute)}
+.clue{font-size:19px;font-weight:600}
+.ans{margin-top:8px;color:var(--ok);font-weight:700}
+.buzz{width:100%;height:42vh;min-height:200px;border:0;border-radius:24px;background:var(--bad);color:#fff;font-size:36px;font-weight:900}
+.buzz:disabled{background:var(--mute);opacity:.5}
+.buzz.win{background:var(--ok)}
+.team{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #8884}
+.team.w{color:var(--acc);font-weight:800}
+input,textarea{font:inherit;padding:10px;border-radius:10px;border:1px solid #8886;width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink)}
+.mute{color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<h1>🎯 Хэл яриа — тоглоом</h1>
+<div id="app" class="mute">Ачаалж байна…</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ====== 1) PASTE YOUR FIREBASE CONFIG HERE (replace the whole object) ======
+const CFG={apiKey:"AIzaSyC3GaDzEf0uQYBCvvL3SUveCdhoI6DCzo4",authDomain:"hel-yari-game.firebaseapp.com",databaseURL:"https://hel-yari-game-default-rtdb.firebaseio.com",projectId:"hel-yari-game",appId:"1:234826088028:web:e28532290c3727eef87099"};
+// ====== 2) Host PIN ======
+const HOST_PIN="5383";
+const DATA=[
+{c:"Хэл ярианы төрөл ба үүрэг",q:[
+["Хүмүүсийн хооронд мэдээлэл, бодол санаа, мэдрэмжийг дамжуулах тэмдэг, дүрмийн тогтолцоог юу гэдэг вэ?","Хэл"],
+["Урьдчилан бодож боловсруулсан, нарийн төвөгтэй нийлмэл өгүүлбэрээр илэрхийлэгддэг, нүдэнд харагддаг хэлбэр аль нь вэ?","Бичгийн хэл"],
+["Удаан хугацаанд нэг хүнээс бусад хүмүүс чиглэсэн, урьдчилан бэлтгэж боловсруулсан, албаны хэллэгтэй урт яриаг юу гэдэг вэ?","Хандсан яриа (монолог)"],
+["Хэл ярианы үндсэн 3 үүргийг нэрлэнэ үү.","Нийгэм-түүхийн, харилцааны, оюун ухааны (слайд дээр: ойлголтын, баяжуулах, харилцааны)"],
+["Аман ярианы үед үг хэллэг урьдчилан бэлдээгүй байдаг ч утга санааг юугаар өөрчилж болох вэ?","Дууны өнгө болон мэдрэмжээр"]]},
+{c:"Тархи ба анатомийн механизм",q:[
+["Дуу авиа гадагшлахад агаарын урсгалыг шахан гаргадаг авиа үүсгэх тогтолцооны гол эрхтэн юу вэ?","Уушиг (болон амьсгалын гол булчингууд)"],
+["Их тархины зүүн тал бөмбөлгийн духны доод даланд байрлаж, үг хэлэх хөдөлгөөнийг удирддаг төв аль нь вэ?","Брокийн төв"],
+["Их тархины зүүн тал бөмбөлгийн чамархайн арын дээд хэсэгт байрлаж, сонссон авианы утгыг тайлдаг төв аль нь вэ?","Верникийн төв"],
+["Дагз зулайн заагт байрлаж үсэг, тоо таньж унших, бичих үйлийг хариуцдаг төвийг юу гэдэг вэ?","Харааны төв"],
+["Үгсийг дэс дараатай холбон хэлэх хөдөлгөөнийг удирддаг уялдааг юу гэдэг вэ?","Синтагматик уялдаа (хөдөлгөөний уялдаа)"]]},
+{c:"Хөгжил ба үүсэл, онол",q:[
+["Хүүхэд хэдэн сартайгаасаа дүнгэнэн дуугарч, хэдэн сартайгаасаа ялгаатай авиануудыг таних чадвартай болдог вэ?","2–3 сартайгаасаа дүнгэнэж, 4 сартайгаасаа ялгаатай авиаг танина"],
+["Хүүхэд хэдэн наснаас эхлэн 2 үг холбон ярьж эхэлдэг вэ?","2–3 наснаас"],
+["Хүний уураг тархинд хэл яриаг сурах тусгай хэсэг байдаг бөгөөд бүх хэл адил үндсэн дүрмүүдэд захирагддаг гэж үздэг онол аль нь вэ?","Нативист онол (Nativism)"],
+["Амьтан болон байгалийн дуу авиаг дуурайснаар хэл яриа үүссэн гэж үздэг таамаглалын нэр юу вэ?","Bow-wow таамаглал"],
+["Хараагүй, сонсголгүй болсон ч хүрэлцэх мэдрэмж болон дуу хоолойны чичиргээг ашиглан ярьж сурсан алдартай эмэгтэй хэн бэ?","Хелен Келлер (Helen Keller)"]]},
+{c:"Хэл ярианы эмгэг ба туршилт",q:[
+["«Сссс» ба «Зззз» гэж уртаар дуугарахад төвөнхийн хөвч аль үед нь чичирдэг вэ?","«Зззз» (дуутай гийгүүлэгч) үед"],
+["Нүд ба чихний зөрчил буюу хараа ба сонсголын мэдээллийг тархи нэгтгэж буруу тайлдаг үзэгдлийг юу гэдэг вэ?","МакГуркийн нөлөө"],
+["Үг, үеийг давтах («ба-ба-багш»), авиаг сунгах («сссайн уу») зэргээр илрэх урсгалын эмгэгийг юу гэдэг вэ?","Түгдрэх / Ээрэх (Stuttering)"],
+["Верникийн төв гэмтвэл ярианы хурд, дүрмийн бүтэц хэвийн мэт сонсогдовч агуулга нь ямар болдог вэ?","Утга авцалдаагүй («үгэн салат») болж, бусдын яриаг ойлгохоо болино"],
+["Хэлэхүйн согог үүсэх үндсэн 2 хүчин зүйл юу вэ?","Төрөлхийн шалтгаан ба олдмол шалтгаан"]]},
+{c:"Дасгал, дуулах ба хашгирах",q:[
+["Эгшиг авиаг тод болгохын тулд эрүүгээ зөөлөн унжуулж, зүүн баруун тийш аажуухан хөдөлгөдөг дасгалыг юу гэдэг вэ?","Эрүү суллах дасгал"],
+["Гийгүүлэгчийн нарийвчлалыг сайжруулахын тулд хэлээ тойруулж, ямар үеийг давтан хэлдэг вэ?","«Ла-та-да» (Хэл суллах дасгал)"],
+["Дуулах үед аялгуу, хэмнэлийг тархины аль тал бөмбөлөг удирддаг вэ?","Баруун тал бөмбөлөг"],
+["Хашгирах үед айдас, уурын төв буюу аль бүтэц огцом дохио өгдөг вэ?","Лимбийн тогтолцоо / Амигдала"],
+["Хашгирах үед дууны хөвчид ямар эрсдэл үүсдэг вэ?","Хүчтэй мөргөлдөж хавдах, сөөх эрсдэл үүснэ"]]}
+];
+const FINAL={c:"Хэл ярианы хөгжил",q:"Хүүхэд ойролцоогоор 7–9 сартайдаа эд зүйлсийн нэрийг ялгаж сурдаг бөгөөд 4 наснаасаа «Яагаад?», «Яаж?», «Хэзээ?» зэрэг асуулт ихээр асууж хэлийг эрчимтэй эзэмшдэг бол хэдэн наснаас эхэлж шинэ хэл сурах чадвар буурдаг вэ?",a:"7 наснаас эхэлж шинэ хэл сурах чадвар буурдаг."};
+
+const app=document.getElementById("app");
+function h(t,a,...k){const e=document.createElement(t);for(const x in a||{}){if(x==="on")for(const ev in a.on)e.addEventListener(ev,a.on[ev]);else if(x==="cls")e.className=a[x];else e[x]=a[x]}for(const c of k.flat())if(c!=null)e.append(c);return e}
+function main(){
+firebase.initializeApp(CFG);
+const db=firebase.database(),TS=firebase.database.ServerValue.TIMESTAMP;
+let pid;try{pid=localStorage.getItem("pid")}catch(e){}
+if(!pid){pid="p"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pid",pid)}catch(e){}}
+const wantHost=location.hash==="#host";let isHost=false,dP="",dW="",dA="";
+const def={open:false,round:0,clue:null,showA:false,used:[],out:[],scores:{},final:null};
+let g=def,players={},me=null,ready=false;
+const gref=db.ref("game"),pref=id=>db.ref("players/"+id);
+const save=o=>{g={...g,...o};render();return gref.set(g).catch(()=>{})};
+gref.on("value",s=>{g={...def,...(s.val()||{})};g.used=g.used||[];g.out=g.out||[];g.scores=g.scores||{};if(g.final){g.final.res=g.final.res||{};g.final.w=g.final.w||{}}ready=true;render()});
+db.ref("players").on("value",s=>{players=s.val()||{};me=players[pid]||null;render()});
+const winner=()=>{if(!g.open)return null;let b=null;for(const id in players){const p=players[id];if(p.round===g.round&&typeof p.at==="number"&&!g.out.includes(id)&&(!b||p.at<players[b].at))b=id}return b};
+const wmax=id=>Math.max(0,g.scores[id]||0);
+const wcalc=id=>{const p=players[id]||{};return p.fwT===g.final.t?Math.min(wmax(id),Math.max(0,Math.floor(+p.fw)||0)):0};
+const wg=id=>g.final.w[id]!=null?g.final.w[id]:wcalc(id);
+const ansOf=id=>{const p=players[id]||{};return p.faT===g.final.t?p.fa:null};
+const pts=()=>g.clue?(g.clue.i+1)*100:0;
+const boardEl=(on,fn)=>{const b=h("div",{cls:"board"});DATA.forEach(d=>b.append(h("div",{cls:"cat"},d.c)));for(let i=0;i<5;i++)DATA.forEach((d,c)=>b.append(h("button",{cls:"tile",disabled:!on||g.used.includes(c+"-"+i),on:{click:()=>fn(c,i)}},String((i+1)*100))));return b};
+const scoreboard=()=>{const w=winner(),ids=Object.keys(players);return h("div",{cls:"card"},h("b",null,"Оноо"),ids.length?ids.map(id=>h("div",{cls:"team"+(id===w?" w":"")},(id===w?"🔔 ":"")+players[id].name,h("span",null,String(g.scores[id]||0)))):h("div",{cls:"mute"},"Баг орж ирээгүй байна"))};
+function clueCard(){
+ if(!g.clue)return h("div",{cls:"card mute"},isHost?"Самбараас асуулт сонгоно уу.":"Хост асуулт сонгохыг хүлээж байна…");
+ const [q,a]=DATA[g.clue.c].q[g.clue.i],w=winner();
+ return h("div",{cls:"card"},h("div",{cls:"mute"},DATA[g.clue.c].c+" · "+pts()),h("div",{cls:"clue"},q),g.showA?h("div",{cls:"ans"},"✔ "+a):null,w?h("div",{cls:"ans"},"🔔 "+players[w].name):h("div",{cls:"mute"},g.open?"Товчлуур нээлттэй…":"Товчлуур хаалттай"));
+}
+function fmark(id,ok){const f=g.final,s={...g.scores};s[id]=(s[id]||0)+(ok?1:-1)*wg(id);save({scores:s,final:{...f,res:{...f.res,[id]:ok?"ok":"bad"}}})}
+function finalCard(){
+ const f=g.final,ids=Object.keys(players),card=h("div",{cls:"card"});
+ card.append(h("div",{cls:"mute"},"🏁 Эцсийн асуулт · "+FINAL.c));
+ if(f.stage==="wager")card.append(h("div",null,"Багууд бооцоогоо тавина уу."));else card.append(h("div",{cls:"clue"},FINAL.q));
+ if(f.stage==="reveal"||f.stage==="done")card.append(h("div",{cls:"ans"},"✔ "+FINAL.a));
+ ids.forEach(id=>{
+  let t=players[id].name,r=null;
+  if(f.stage==="wager")t+=": "+(players[id].fwT===f.t?"✓ бооц "+(isHost?wcalc(id):"тавьсан"):"…");
+  else if(f.stage==="q")t+=": "+(ansOf(id)!=null?"✓ хариулсан":"…");
+  else{t+=": "+(ansOf(id)||"—")+" (бооц "+wg(id)+")";r=f.res[id]}
+  const side=isHost&&f.stage==="reveal"&&!r?h("span",null,h("button",{cls:"btn ok",on:{click:()=>fmark(id,true)}},"Зөв"),h("button",{cls:"btn bad",on:{click:()=>fmark(id,false)}},"Буруу")):h("span",null,r==="ok"?"✔":r==="bad"?"✘":"");
+  card.append(h("div",{cls:"team"},h("span",null,t),side));
+ });
+ if(isHost){
+  const nx={wager:["Асуулт харуулах",()=>{const w={};ids.forEach(id=>w[id]=wcalc(id));save({final:{...f,stage:"q",w}})}],q:["Хариултуудыг харуулах",()=>save({final:{...f,stage:"reveal"}})],reveal:["Дуусгах",()=>save({final:{...f,stage:"done"}})],done:["Эцсийн асуултыг хаах",()=>save({final:null})]}[f.stage];
+  card.append(h("button",{cls:"btn",on:{click:nx[1]}},nx[0]));
+ }
+ return card;
+}
+function finalInput(){
+ const f=g.final;
+ if(f.stage==="wager"){
+  const mx=wmax(pid),done=me.fwT===f.t;
+  const inp=h("input",{type:"number",min:0,max:mx,value:dW,placeholder:"0 – "+mx,on:{input:e=>{dW=e.target.value}}});
+  return h("div",{cls:"card"},h("b",null,"Бооцоо тавих (0–"+mx+" оноо)"),h("div",{style:"margin:8px 0"},inp),h("button",{cls:"btn",on:{click:()=>pref(pid).update({fw:Math.min(mx,Math.max(0,Math.floor(+dW)||0)),fwT:f.t})}},"Бооцоо батлах"),done?h("div",{cls:"ans"},"✓ Бооц: "+Math.min(mx,Math.max(0,Math.floor(+me.fw)||0))):null);
+ }
+ if(f.stage==="q"){
+  const ta=h("textarea",{rows:3,value:dA,placeholder:"Хариултаа бичнэ үү",on:{input:e=>{dA=e.target.value}}});
+  return h("div",{cls:"card"},h("div",{style:"margin:8px 0"},ta),h("button",{cls:"btn",on:{click:()=>{if(dA.trim())pref(pid).update({fa:dA.trim(),faT:f.t})}}},"Илгээх"),me.faT===f.t?h("div",{cls:"ans"},"✓ Илгээсэн"):null);
+ }
+ return null;
+}
+function hostView(){
+ const w=winner(),box=h("div");
+ if(g.final){box.append(finalCard(),scoreboard());return box}
+ const board=boardEl(!g.clue,(c,i)=>save({clue:{c,i},showA:false,open:true,round:g.round+1,out:[]}));
+ box.append(h("div",{cls:"card"},board),clueCard());
+ if(g.clue){
+  const r=h("div",{cls:"card"});
+  if(w)r.append(h("button",{cls:"btn ok",on:{click:()=>{const s={...g.scores};s[w]=(s[w]||0)+pts();save({scores:s,open:false,showA:true})}}},"Зөв +"+pts()),h("button",{cls:"btn bad",on:{click:()=>{const s={...g.scores};s[w]=(s[w]||0)-pts();save({scores:s,out:[...g.out,w]})}}},"Буруу −"+pts()));
+  r.append(h("button",{cls:"btn gray",on:{click:()=>save({showA:true,open:false})}},"Хариулт харуулах"),h("button",{cls:"btn gray",on:{click:()=>save({round:g.round+1,out:[],open:true})}},"Дахин нээх"),h("button",{cls:"btn",on:{click:()=>save({used:[...g.used,g.clue.c+"-"+g.clue.i],clue:null,open:false,showA:false})}},"Асуулт хаах"));
+  box.append(r);
+ }
+ box.append(scoreboard(),h("div",{cls:"card"},!g.clue?h("button",{cls:"btn",on:{click:()=>save({final:{stage:"wager",t:Date.now(),res:{},w:{}}})}},"🏁 Эцсийн асуулт"):null,h("button",{cls:"btn gray",on:{click:()=>save({...def})}},"Тоглоомыг шинээр эхлүүлэх"),h("button",{cls:"btn gray",on:{click:()=>db.ref("players").remove()}},"Багуудыг арилгах")));
+ return box;
+}
+function playerView(){
+ const box=h("div");
+ if(!me){
+  const inp=h("input",{placeholder:"Багийн нэр",maxLength:20});
+  const go=()=>{const n=inp.value.trim();if(n)pref(pid).set({name:n,round:-1,at:0})};
+  box.append(h("div",{cls:"card"},h("b",null,"Тоглоомд нэгдэх"),h("div",{style:"margin:8px 0"},inp),h("button",{cls:"btn",on:{click:go}},"Орох")));
+  return box;
+ }
+ const w=winner(),mine=w===pid,out=g.out.includes(pid);
+ const b=h("button",{cls:"buzz"+(mine?" win":""),disabled:!(g.clue&&g.open&&!w&&!out),on:{click:()=>pref(pid).update({round:g.round,at:TS})}},mine?"ТА ТҮРҮҮНД!":out?"Хаагдсан":"ДАРАХ");
+ const head=h("div",{cls:"mute"},me.name+" · "+(g.scores[pid]||0)+" оноо");
+ if(g.final){box.append(head,finalCard(),finalInput(),scoreboard());return box}
+ box.append(head,b,clueCard(),scoreboard());
+ return box;
+}
+function render(){
+ if(!ready)return;app.className="";
+ if(wantHost&&!isHost){
+  const inp=h("input",{type:"password",placeholder:"Хостын PIN",value:dP,on:{input:e=>{dP=e.target.value}}});
+  const go=()=>{if(dP===HOST_PIN){isHost=true;render()}else{dP="";inp.value="";inp.placeholder="Буруу PIN"}};
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+  app.replaceChildren(h("div",{cls:"card"},h("b",null,"Хостоор нэвтрэх"),h("div",{style:"margin:8px 0"},inp),h("button",{cls:"btn",on:{click:go}},"Нэвтрэх")));return;
+ }
+ app.replaceChildren(isHost?hostView():playerView());
+}
+}
+if(/PASTE/.test(CFG.databaseURL))app.textContent="Firebase тохиргоо хийгдээгүй байна: CFG-г өөрийн утгаар солино уу.";
+else try{main()}catch(e){app.textContent="Алдаа: "+e.message}
+</script>
+</body>
+</html>
