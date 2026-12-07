@@ -79,7 +79,7 @@ firebase.initializeApp(CFG);
 const db=firebase.database(),TS=firebase.database.ServerValue.TIMESTAMP;
 let pid;try{pid=localStorage.getItem("pid")}catch(e){}
 if(!pid){pid="p"+Math.random().toString(36).slice(2,10);try{localStorage.setItem("pid",pid)}catch(e){}}
-const wantHost=location.hash==="#host";let isHost=false,dP="",dW="",dA="";
+const wantHost=location.hash==="#host",wantBoard=location.hash==="#board";let isHost=false,dP="",dW="",dA="";
 const def={open:false,round:0,clue:null,showA:false,used:[],out:[],scores:{},final:null};
 let g=def,players={},me=null,ready=false;
 const gref=db.ref("game"),pref=id=>db.ref("players/"+id);
@@ -146,6 +146,7 @@ function hostView(){
  box.append(scoreboard(),h("div",{cls:"card"},!g.clue?h("button",{cls:"btn",on:{click:()=>save({final:{stage:"wager",t:Date.now(),res:{},w:{}}})}},"🏁 Эцсийн асуулт"):null,h("button",{cls:"btn gray",on:{click:()=>save({...def})}},"Тоглоомыг шинээр эхлүүлэх"),h("button",{cls:"btn gray",on:{click:()=>db.ref("players").remove()}},"Багуудыг арилгах")));
  return box;
 }
+function boardView(){const box=h("div");if(g.final){box.append(finalCard(),scoreboard());return box}box.append(h("div",{cls:"card"},boardEl(true,()=>{})),clueCard(),scoreboard());return box}
 function playerView(){
  const box=h("div");
  if(!me){
@@ -163,13 +164,13 @@ function playerView(){
 }
 function render(){
  if(!ready)return;app.className="";
- if(wantHost&&!isHost){
+ if(wantHost&&!isHost&&!wantBoard){
   const inp=h("input",{type:"password",placeholder:"Хостын PIN",value:dP,on:{input:e=>{dP=e.target.value}}});
   const go=()=>{if(dP===HOST_PIN){isHost=true;render()}else{dP="";inp.value="";inp.placeholder="Буруу PIN"}};
   inp.addEventListener("keydown",e=>{if(e.key==="Enter")go()});
   app.replaceChildren(h("div",{cls:"card"},h("b",null,"Хостоор нэвтрэх"),h("div",{style:"margin:8px 0"},inp),h("button",{cls:"btn",on:{click:go}},"Нэвтрэх")));return;
  }
- app.replaceChildren(isHost?hostView():playerView());
+ app.replaceChildren(wantBoard?boardView():isHost?hostView():playerView());
 }
 }
 if(/PASTE/.test(CFG.databaseURL))app.textContent="Firebase тохиргоо хийгдээгүй байна: CFG-г өөрийн утгаар солино уу.";
